@@ -1,732 +1,1390 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<title>Ларёк → Магазин → Сеть</title>
+<meta charset="UTF-8">
+<title>Мини-маркет: от ларька до сети</title>
 <style>
-  :root{--bg:#1b2230;--panel:#243044;--ink:#e8eef7;--muted:#9fb0c7;--ok:#7bd389;--bad:#ff7a7a;--gold:#ffd36e;--accent:#6aa9ff}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,Segoe UI,Roboto,Arial}
-  h1,h2,h3{margin:.2em 0 .4em}
-  button,select,input{background:#1a2233;color:var(--ink);border:1px solid #3a4a66;border-radius:6px;padding:6px 10px;font:inherit}
-  button{cursor:pointer} button:hover{background:#2a3550}
-  .app{display:grid;grid-template-columns:1fr 380px;gap:10px;padding:10px;height:100vh}
-  .left{display:flex;flex-direction:column;gap:10px;min-width:0}
-  .right{display:flex;flex-direction:column;gap:10px;min-width:0}
-  .panel{background:var(--panel);border:1px solid #2f3d57;border-radius:10px;padding:10px;overflow:auto}
-  canvas{background:#0f1622;border-radius:10px;width:100%;height:auto;display:block}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .stat{background:#1a2233;border:1px solid #2f3d57;border-radius:8px;padding:6px 10px}
-  .gold{color:var(--gold)} .ok{color:var(--ok)} .bad{color:var(--bad)} .muted{color:var(--muted)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{border-bottom:1px solid #2f3d57;padding:4px 6px;text-align:left}
-  th{position:sticky;top:0;background:var(--panel)}
-  .pill{display:inline-block;padding:1px 8px;border-radius:999px;background:#1a2233;border:1px solid #2f3d57;font-size:12px}
-  .log{max-height:160px;overflow:auto;font-size:12px}
-  .log div{border-bottom:1px dashed #2f3d57;padding:3px 0}
-  .tabs{display:flex;gap:4px;margin-bottom:6px}
-  .tabs button{flex:1}
-  .tabs button.active{background:var(--accent);color:#0b1020;border-color:var(--accent)}
-  .hint{font-size:12px;color:var(--muted)}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  details{background:#1a2233;border:1px solid #2f3d57;border-radius:8px;padding:6px 10px;margin-bottom:6px}
-  summary{cursor:pointer}
-  .chip{font-size:11px;padding:1px 6px;border-radius:6px;background:#2a3550}
-  .bar{height:6px;background:#1a2233;border-radius:3px;overflow:hidden;margin-top:4px}
-  .bar>div{height:100%;background:var(--accent)}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eaeaea; display: flex; height: 100vh; overflow: hidden; }
+  #gameArea { flex: 1; display: flex; flex-direction: column; background: #0f0f1e; }
+  #topBar { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: #16213e; border-bottom: 2px solid #0f3460; }
+  #topBar .stat { margin: 0 10px; font-size: 14px; }
+  #topBar .stat b { color: #ffd369; }
+  canvas { display: block; background: #2d5016; cursor: pointer; }
+  #sidebar { width: 420px; background: #16213e; overflow-y: auto; border-left: 2px solid #0f3460; }
+  .tabs { display: flex; background: #0f3460; }
+  .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; font-size: 13px; border-right: 1px solid #16213e; }
+  .tab.active { background: #1a5490; color: #ffd369; }
+  .panel { padding: 12px; display: none; }
+  .panel.active { display: block; }
+  h3 { color: #ffd369; margin-bottom: 8px; font-size: 14px; border-bottom: 1px solid #0f3460; padding-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+  th, td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #0f3460; }
+  th { background: #0f3460; color: #ffd369; position: sticky; top: 0; }
+  tr:hover { background: #1a3a6e; }
+  button { background: #0f3460; color: #fff; border: 1px solid #1a5490; padding: 6px 10px; margin: 2px; cursor: pointer; border-radius: 3px; font-size: 12px; }
+  button:hover { background: #1a5490; }
+  button.active { background: #e94560; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  input, select { background: #0f3460; color: #fff; border: 1px solid #1a5490; padding: 4px; font-size: 12px; width: 100%; }
+  .speed-btn { min-width: 40px; }
+  .hint { position: relative; cursor: help; border-bottom: 1px dotted #ffd369; }
+  .hint:hover::after { content: attr(data-tip); position: absolute; bottom: 120%; left: 0; background: #000; color: #ffd369; padding: 8px; border-radius: 4px; font-size: 11px; width: 280px; z-index: 100; white-space: normal; border: 1px solid #ffd369; }
+  .log { font-size: 11px; max-height: 200px; overflow-y: auto; background: #0a0a1a; padding: 6px; border-radius: 3px; }
+  .log div { padding: 2px 0; border-bottom: 1px dotted #0f3460; }
+  .log .auto { color: #66d9ef; }
+  .log .credit { color: #f92672; }
+  .log .sale { color: #a6e22e; }
+  .log .expire { color: #fd971f; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 10px; font-size: 10px; margin-left: 4px; }
+  .badge-high { background: #a6e22e; color: #000; }
+  .badge-low { background: #666; color: #fff; }
+  .stage-box { background: #0a0a1a; padding: 8px; border-radius: 4px; margin-bottom: 8px; font-size: 12px; }
+  .progress { height: 8px; background: #0f3460; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, #a6e22e, #ffd369); transition: width 0.3s; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .row label { flex: 1; font-size: 12px; }
+  .money { color: #a6e22e; font-weight: bold; }
+  .debt { color: #f92672; font-weight: bold; }
+  .taken { color: #ffd369; font-weight: bold; }
+  .batch { font-size: 10px; color: #aaa; }
+  .batch-warn { color: #fd971f; }
+  .batch-danger { color: #f92672; }
+  .discount-badge { background: #a6e22e; color: #000; padding: 2px 8px; border-radius: 10px; font-weight: bold; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+  .stagnant { color: #f92672; font-style: italic; }
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="left">
-    <div class="panel">
-      <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">🏪 Ларёк → Магазин → Сеть</h2>
-        <div class="row">
-          <button id="btnPause">⏸ Пауза</button>
-          <button id="btnSpeed">×1</button>
-          <button id="btnSave">💾 Сохранить</button>
-          <button id="btnReset">🔄 Сброс</button>
-        </div>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <span class="stat">День: <b id="sDay">1</b></span>
-        <span class="stat">Сезон: <b id="sSeason">—</b></span>
-        <span class="stat">Этап: <b id="sStage">Ларёк</b></span>
-        <span class="stat">Магазинов: <b id="sShops">1</b></span>
-        <span class="stat">Касса магазина: <b class="gold" id="sCash">0</b> ₽</span>
-        <span class="stat">Забрал игрок: <b class="gold" id="sWithdraw">0</b> ₽</span>
-        <span class="stat">Выручка всего: <b class="ok" id="sRev">0</b> ₽</span>
-        <span class="stat">Расходы всего: <b class="bad" id="sExp">0</b> ₽</span>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <button id="btnWithdraw">💰 Забрать деньги себе (10% от кассы)</button>
-        <button id="btnGenDays">⚡ Сгенерировать 7 дней операций</button>
-        <span class="hint">Генерация прокручивает симуляцию без анимации — удобно для тестов и отчётов.</span>
-      </div>
+
+<div id="gameArea">
+  <div id="topBar">
+    <div>
+      <span class="stat">📅 День: <b id="dayNum">1</b></span>
+      <span class="stat">🕐 <b id="timeStr">08:00</b></span>
+      <span class="stat" id="seasonBox">Сезон: <b id="seasonName">Высокий</b> <span id="seasonBadge" class="badge badge-high">+покупатели</span></span>
+      <span class="stat" id="discountBox" style="display:none">🌅 <span class="discount-badge">Утренняя скидка -10%</span></span>
+    </div>
+    <div>
+      <span class="stat">💰 Касса: <b id="cashStr" class="money">0</b></span>
+      <span class="stat">🏦 Долг: <b id="debtStr" class="debt">0</b></span>
+      <span class="stat">👤 Забрано: <b id="takenStr" class="taken">0</b></span>
+      <span class="stat">🏪 <b id="stageStr">Ларёк</b></span>
+    </div>
+    <div>
+      <button class="speed-btn" data-speed="1">1×</button>
+      <button class="speed-btn" data-speed="2">2×</button>
+      <button class="speed-btn" data-speed="4">4×</button>
+      <button class="speed-btn" data-speed="8">8×</button>
+      <button class="speed-btn" data-speed="16">16×</button>
+      <button id="pauseBtn">⏸</button>
+      <button id="saveBtn">💾</button>
+      <button id="resetBtn">🔄</button>
+    </div>
+  </div>
+  <canvas id="cv" width="900" height="600"></canvas>
+</div>
+
+<div id="sidebar">
+  <div class="tabs">
+    <div class="tab active" data-tab="overview">📊 Обзор</div>
+    <div class="tab" data-tab="goods">📦 Товары</div>
+    <div class="tab" data-tab="ops">📜 Операции</div>
+    <div class="tab" data-tab="auto">⚙️ Авто</div>
+    <div class="tab" data-tab="help">❓</div>
+  </div>
+
+  <div class="panel active" id="panel-overview">
+    <h3>🏪 Этап развития <span class="hint" data-tip="Переходы: Ларёк → Магазин (выручка 10000 + оплата 5000). Магазин → Сеть (выручка 50000 + оплата 20000). Сеть расширяется до 4 магазинов за 15000 каждый. Больше магазинов = больше покупателей.">ⓘ</span></h3>
+    <div class="stage-box" id="stageBox"></div>
+
+    <h3>💸 Финансы за всё время</h3>
+    <table>
+      <tr><td>Выручка (продажи)</td><td class="money" id="totalRev">0</td></tr>
+      <tr><td>Расходы (закупки)</td><td class="debt" id="totalExp">0</td></tr>
+      <tr><td>Проценты по кредиту</td><td class="debt" id="totalInt">0</td></tr>
+      <tr><td>Оплата переходов</td><td class="debt" id="totalUpg">0</td></tr>
+      <tr><td><b>Итого результат</b></td><td id="totalRes">0</td></tr>
+      <tr><td>Забрано игроком</td><td class="taken" id="totalTaken">0</td></tr>
+      <tr><td>Остаток денег в кассе</td><td class="money" id="totalCash">0</td></tr>
+    </table>
+    <div class="row">
+      <label>Забрать из кассы себе:</label>
+      <input type="number" id="takeAmount" value="100" min="1" style="width:80px">
+      <button id="takeBtn">Забрать</button>
     </div>
 
-    <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column">
-      <div class="row" style="justify-content:space-between">
-        <h3 style="margin:0">Вид сверху</h3>
-        <div class="row">
-          <span class="chip" id="chipDemand">Спрос: обычный</span>
-          <span class="chip" id="chipAuto">Автозаказ: выкл</span>
-        </div>
-      </div>
-      <canvas id="cv" width="900" height="520"></canvas>
-      <div class="hint" id="stageHint"></div>
-    </div>
+    <h3>🏬 Магазины</h3>
+    <div id="shopsList"></div>
 
-    <div class="panel">
-      <div class="tabs">
-        <button data-tab="ops" class="active">Операции</button>
-        <button data-tab="inv">Остатки</button>
-        <button data-tab="prices">Цены</button>
-      </div>
-      <div class="row" style="margin-bottom:6px">
-        <input id="search" placeholder="Поиск (название, тип, магазин)">
-        <select id="filterType">
-          <option value="">Все типы</option>
-          <option value="sale">Продажа</option>
-          <option value="purchase">Закупка</option>
-          <option value="withdraw">Снятие игрока</option>
-          <option value="auto">Автозаказ</option>
-        </select>
-        <select id="filterShop"><option value="">Все магазины</option></select>
-        <button id="btnReconcile">🔎 Сверить итоги</button>
-        <span class="hint" id="reconcile"></span>
-      </div>
-      <div id="tabOps">
-        <table id="opsTable">
-          <thead><tr><th>#</th><th>День</th><th>Тип</th><th>Магазин</th><th>Товар</th><th>Кол-во</th><th>Сумма</th><th>Остаток Δ</th><th>Касса Δ</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div id="tabInv" style="display:none">
-        <table id="invTable">
-          <thead><tr><th>Магазин</th><th>Товар</th><th>Остаток</th><th>Закуп.</th><th>Продаж.</th><th>Мин.ост.</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div id="tabPrices" style="display:none">
-        <table id="pricesTable">
-          <thead><tr><th>Товар</th><th>Закуп. цена</th><th>Продаж. цена</th><th>Адапт. спрос</th><th></th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
+    <h3>📢 События</h3>
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <div class="panel" id="panel-goods">
+    <h3>🔍 Поиск и фильтр</h3>
+    <input type="text" id="goodsSearch" placeholder="Название товара...">
+    <select id="goodsShop" style="margin-top:4px"><option value="-1">Все магазины</option></select>
+
+    <h3 style="margin-top:10px">📦 Остатки по товарам <span class="hint" data-tip="Сроки показываются по каждой партии отдельно. Оранжевый — осталось 1-2 дня, красный — сгорит сегодня/завтра. 'Залежался' — товар не продавался 2+ дня.">ⓘ</span></h3>
+    <table id="goodsTable">
+      <thead><tr><th>Магазин</th><th>Товар</th><th>Остаток</th><th>Партии (срок→шт)</th><th>Цена</th><th>Спрос</th><th>Статус</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h3>💲 Настройка цен <span class="hint" data-tip="Минимальная маржа 150% (цена ≥ 2.5× себестоимости).">ⓘ</span></h3>
+    <table id="priceTable">
+      <thead><tr><th>Товар</th><th>Себест.</th><th>Мин. цена</th><th>Ваша цена</th><th>Маржа</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="panel-ops">
+    <h3>🔍 Фильтр операций</h3>
+    <div class="row">
+      <select id="opsShop" style="flex:1"><option value="-1">Все магазины</option></select>
+      <select id="opsType" style="flex:1">
+        <option value="">Все типы</option>
+        <option value="sale">Продажи</option>
+        <option value="purchase">Закупки</option>
+        <option value="expire">Просрочка</option>
+        <option value="interest">Проценты</option>
+        <option value="upgrade">Переход</option>
+        <option value="withdraw">Снятие</option>
+      </select>
+    </div>
+    <input type="text" id="opsSearch" placeholder="Поиск по товару..." style="margin-top:4px">
+
+    <h3 style="margin-top:10px">📜 История операций</h3>
+    <table id="opsTable">
+      <thead><tr><th>День</th><th>Маг.</th><th>Тип</th><th>Товар</th><th>Кол-во</th><th>Сумма</th><th>ΔКасса</th><th>ΔОст.</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="row" style="font-size:12px; background:#0a0a1a; padding:6px">
+      <b>Итого по фильтру:</b>
+      <span>ΔКасса: <span id="opsSumCash" class="money">0</span></span>
+      <span>Операций: <span id="opsCount">0</span></span>
     </div>
   </div>
 
-  <div class="right">
-    <div class="panel">
-      <h3>Этапы развития</h3>
-      <details open>
-        <summary>🛒 Ларёк → 🏬 Магазин</summary>
-        <div class="hint">Нужно: выручка ≥ 30 000 ₽ И касса ≥ 15 000 ₽ И ассортимент ≥ 4 товара в остатке.</div>
-        <div class="bar"><div id="barS1" style="width:0%"></div></div>
-        <div class="hint">После перехода: +2 слота товаров, больше покупателей, открывается автоматизация.</div>
-        <button id="btnExpand1" style="margin-top:6px" disabled>Расширить до магазина (15 000 ₽)</button>
-      </details>
-      <details>
-        <summary>🏬 Магазин → 🏢 Сеть</summary>
-        <div class="hint">Нужно: выручка ≥ 200 000 ₽ И касса ≥ 80 000 ₽ И 200+ операций.</div>
-        <div class="bar"><div id="barS2" style="width:0%"></div></div>
-        <div class="hint">После перехода: открывается 2-й магазин, адаптация спроса, генерация дней.</div>
-        <button id="btnExpand2" style="margin-top:6px" disabled>Открыть сеть (80 000 ₽)</button>
-      </details>
-    </div>
-
-    <div class="panel">
-      <h3>Автоматизация</h3>
+  <div class="panel" id="panel-auto">
+    <h3>⚙️ Правила автоматизации</h3>
+    <div class="stage-box">
       <div class="row">
-        <label><input type="checkbox" id="autoOn"> Включить автозаказ</label>
+        <input type="checkbox" id="autoOrder" style="width:auto">
+        <label>Авто-заказ при остатке &lt;</label>
+        <input type="number" id="autoThreshold" value="5" min="1" style="width:60px">
       </div>
-      <div class="hint">Если остаток товара падает ниже порога — магазин сам закупает партию. Срабатывает раз в день.</div>
-      <div class="grid2" style="margin-top:6px">
-        <label>Порог, шт<br><input id="autoThr" type="number" value="5" min="1" style="width:100%"></label>
-        <label>Партия, шт<br><input id="autoQty" type="number" value="20" min="1" style="width:100%"></label>
+      <div class="row">
+        <label style="flex:1.5">Размер заказа (шт):</label>
+        <input type="number" id="autoOrderSize" value="10" min="1" style="width:60px">
       </div>
-      <div class="hint" id="autoLog">Последнее срабатывание: —</div>
+      <div class="row">
+        <input type="checkbox" id="autoSkipStagnant" style="width:auto" checked>
+        <label>Пропускать залежавшиеся товары <span class="hint" data-tip="Автозаказ не закупает товары, которые не продавались 2+ дня">ⓘ</label>
+      </div>
+      <div class="row">
+        <input type="checkbox" id="autoPrice" style="width:auto">
+        <label>Авто-корректировка цен</label>
+        <select id="autoPriceMode" style="width:120px">
+          <option value="0">Рыночная</option>
+          <option value="0.1">+10% (выше)</option>
+          <option value="0.2">+20% (выше)</option>
+          <option value="-0.1">-10% (ниже)</option>
+          <option value="-0.2">-20% (ниже)</option>
+        </select>
+      </div>
     </div>
 
-    <div class="panel">
-      <h3>Адаптация спроса</h3>
-      <div class="hint">Система смотрит на прошлые продажи и подстраивает «базовый спрос» на каждый товар. Это влияет только на будущие покупки, прошлые операции не меняются.</div>
-      <div id="demandList" class="hint"></div>
-      <div class="row" style="margin-top:6px">
-        <button id="btnResetDemand">Сбросить адаптацию</button>
-        <span class="hint">Параметры хранятся в сохранении.</span>
-      </div>
-    </div>
+    <h3>📈 Адаптация спроса <span class="hint" data-tip="ЧЕМ ЧАЩЕ продаётся товар — тем МЕНЬШЕ на него спрос (насыщение). Чем РЕЖЕ продаётся — тем больше спрос (дефицит/желание). Разброс ±20%. Влияет только на будущие продажи.">ⓘ</span></h3>
+    <table id="demandTable">
+      <thead><tr><th>Товар</th><th>Коэф.</th><th>Действие</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <button id="resetDemandBtn">🔄 Сбросить всю адаптацию</button>
+  </div>
 
-    <div class="panel">
-      <h3>События</h3>
-      <div id="log" class="log"></div>
+  <div class="panel" id="panel-help">
+    <h3>🎮 Как играть</h3>
+    <div style="font-size:12px; line-height:1.6">
+      <p><b>Цель:</b> развить ларёк до торговой сети из 4 магазинов.</p>
+      <p><b>Экономика:</b> стартовый баланс — 24000₽. Все товары имеют маржу ≥ 150% — вы стабильно в плюсе.</p>
+      <p><b>🌅 Утренняя скидка:</b> с 6:00 до 10:00 все закупки на 10% дешевле.</p>
+      <p><b>Авто-заказ:</b> срабатывает только для товаров с остатком меньше порога. Может пропускать залежавшиеся товары.</p>
+      <p><b>Спрос:</b> чем чаще продаёте — тем меньше спрос. Чем реже — тем больше. Разброс ±20%.</p>
+      <p><b>Сроки годности:</b> у каждой партии свой срок. Дорогие товары (мясо, рыба) имеют увеличенный срок 10 дней.</p>
+      <p><b>Масштаб:</b> чем больше магазинов — тем больше покупателей (до ×3).</p>
+      <p><b>Кредит:</b> 3% в день, максимум 130% от суммы.</p>
+      <p><b>Переходы:</b></p>
+      <ul style="padding-left:20px">
+        <li>Ларёк → Магазин: выручка ≥ 10000 + оплата 5000</li>
+        <li>Магазин → Сеть: выручка ≥ 50000 + оплата 20000</li>
+        <li>Новый магазин в сети: 15000</li>
+      </ul>
     </div>
   </div>
 </div>
 
 <script>
-/* =========================  СОСТОЯНИЕ  ========================= */
-const CATALOG = [
-  {id:'bread',   name:'Хлеб',     buy:40,  sell:70,  color:'#e8c27a'},
-  {id:'milk',    name:'Молоко',   buy:60,  sell:100, color:'#eaf3ff'},
-  {id:'apple',   name:'Яблоки',   buy:50,  sell:90,  color:'#ff8a8a'},
-  {id:'cheese',  name:'Сыр',      buy:180, sell:290, color:'#ffd36e'},
-  {id:'coffee',  name:'Кофе',     buy:250, sell:420, color:'#6b4a2b'},
-  {id:'choco',   name:'Шоколад',  buy:70,  sell:120, color:'#8a5a3b'},
-  {id:'water',   name:'Вода',     buy:20,  sell:40,  color:'#7fd1ff'},
-  {id:'tea',     name:'Чай',      buy:90,  sell:160, color:'#9bd38a'},
+// ================== КОНФИГ ==================
+// Увеличены сроки хранения дорогих товаров, снижена себестоимость
+const GOODS = [
+  { id: 'bread',    name: 'Хлеб',      basePrice: 65,  cost: 25,  shelf: 5,  stage: 0 },
+  { id: 'milk',     name: 'Молоко',    basePrice: 100, cost: 40,  shelf: 7,  stage: 0 },
+  { id: 'apple',    name: 'Яблоки',    basePrice: 50,  cost: 20,  shelf: 6,  stage: 0 },
+  { id: 'drink',    name: 'Напитки',   basePrice: 90,  cost: 35,  shelf: 10, stage: 0 },
+  { id: 'cheese',   name: 'Сыр',       basePrice: 200, cost: 80,  shelf: 15, stage: 1 }, // было 10
+  { id: 'meat',     name: 'Мясо',      basePrice: 400, cost: 120, shelf: 10, stage: 1 }, // было cost:160, shelf:5
+  { id: 'fish',     name: 'Рыба',      basePrice: 350, cost: 100, shelf: 10, stage: 1 }, // было cost:130, shelf:5
+  { id: 'canned',   name: 'Консервы',  basePrice: 150, cost: 60,  shelf: 30, stage: 1 },
 ];
 
-const defaultState = () => ({
-  day:1, season:'high', seasonDay:1,
-  stage:'stall', // stall | shop | chain
-  paused:false, speed:1,
-  shops:[ makeShop('Ларёк №1', 2000, ['bread','milk','apple','water']) ],
-  cash: 0, // общая касса (сумма по магазинам) — вычисляется
-  withdrawn: 0,
-  revenue: 0, expenses: 0,
-  ops: [], // история операций
-  auto:{on:false, thr:5, qty:20},
-  demand: Object.fromEntries(CATALOG.map(c=>[c.id,1])), // адаптация спроса
-  opId: 0,
-});
+const STAGES = [
+  { name: 'Ларёк',  slots: 4, maxShops: 1, nextRev: 10000, nextCost: 5000,  nextName: 'Магазин' },
+  { name: 'Магазин',slots: 8, maxShops: 1, nextRev: 50000, nextCost: 20000, nextName: 'Сеть' },
+  { name: 'Сеть',   slots: 8, maxShops: 4, nextRev: null,  nextCost: 15000, nextName: '+магазин' },
+];
 
-function makeShop(name, cash, items){
-  const inv = {};
-  items.forEach(id=>{ inv[id] = {qty:10, bought:0, sold:0}; });
-  return {name, cash, inv, x:0, y:0, w:0, h:0}; // геометрия задаётся при отрисовке
+const SLOT_CAP = 20;
+const MIN_MARGIN = 2.5;
+const SAVE_KEY = 'miniMarketSave_v7';
+
+function calcStarterCash() {
+  const stage0Goods = GOODS.filter(g => g.stage === 0);
+  const oneFullLoad = stage0Goods.reduce((s, g) => s + g.cost * SLOT_CAP, 0);
+  return oneFullLoad * 10;
 }
 
-let S = load() || defaultState();
+// ================== СОСТОЯНИЕ ==================
+let state = null;
 
-/* =========================  СОХРАНЕНИЕ  ========================= */
-function save(){ localStorage.setItem('shop_save', JSON.stringify(S)); }
-function load(){ try{ const s=localStorage.getItem('shop_save'); return s?JSON.parse(s):null; }catch(e){return null} }
-document.getElementById('btnSave').onclick = ()=>{ save(); log('💾 Сохранено'); };
-document.getElementById('btnReset').onclick = ()=>{
-  if(!confirm('Сбросить прогресс?')) return;
-  localStorage.removeItem('shop_save');
-  S = defaultState(); renderAll();
-};
-
-/* =========================  УТИЛИТЫ  ========================= */
-function totalCash(){ return S.shops.reduce((a,s)=>a+s.cash,0); }
-function totalInvValue(){
-  let v=0;
-  S.shops.forEach(sh=>{
-    for(const id in sh.inv){
-      const c = CATALOG.find(x=>x.id===id);
-      v += sh.inv[id].qty * c.buy;
-    }
-  });
-  return v;
-}
-function catalogOf(id){ return CATALOG.find(c=>c.id===id); }
-function allItemsInStock(){
-  const set = new Set();
-  S.shops.forEach(sh=>{ for(const id in sh.inv) if(sh.inv[id].qty>0) set.add(id); });
-  return set.size;
-}
-function pushOp(op){
-  op.id = ++S.opId;
-  op.day = S.day;
-  S.ops.push(op);
-  if(op.type==='sale'){ S.revenue += op.sum; }
-  if(op.type==='purchase' || op.type==='withdraw' || op.type==='auto'){ S.expenses += op.sum; }
-}
-function log(msg){
-  const el = document.getElementById('log');
-  const d = document.createElement('div');
-  d.innerHTML = `<span class="muted">Д${S.day}</span> ${msg}`;
-  el.prepend(d);
-  while(el.children.length>80) el.removeChild(el.lastChild);
+function newState() {
+  return {
+    tick: 8 * 60,
+    day: 1,
+    speed: 1,
+    paused: false,
+    stage: 0,
+    cash: calcStarterCash(),
+    debt: 0,
+    debtMax: 0,
+    taken: 0,
+    totalRevenue: 0,
+    totalExpense: 0,
+    totalInterest: 0,
+    totalUpgrade: 0,
+    shops: [ makeShop(0) ],
+    demand: {},
+    dailySales: {},
+    lastSaleDay: {}, // последний день продажи каждого товара
+    auto: { order: false, threshold: 5, orderSize: 10, skipStagnant: true, price: false, priceMode: 0 },
+    logs: [],
+    currentShopIdx: 0,
+    customers: [],
+    suppliers: [],
+    passersby: [],
+    lastSupplierSpawn: 0,
+  };
 }
 
-/* =========================  БИЗНЕС-ЛОГИКА  ========================= */
-function buy(shop, itemId, qty){
-  const c = catalogOf(itemId);
-  const cost = c.buy * qty;
-  if(shop.cash < cost){
-    log(`❌ ${shop.name}: не хватает денег на закупку ${c.name} ×${qty} (нужно ${cost} ₽, есть ${shop.cash|0} ₽). Заказ отменён.`);
-    return false;
-  }
-  if(!shop.inv[itemId]) shop.inv[itemId] = {qty:0,bought:0,sold:0};
-  shop.cash -= cost;
-  shop.inv[itemId].qty += qty;
-  shop.inv[itemId].bought += qty;
-  pushOp({type:'purchase', shop:shop.name, item:c.name, qty, sum:cost,
-          invDelta:`+${qty}`, cashDelta:`-${cost}`});
-  return true;
+function makeShop(idx) {
+  const goods = GOODS.filter(g => g.stage <= (state?.stage || 0));
+  const stock = {};
+  goods.forEach(g => stock[g.id] = []);
+  const prices = {};
+  goods.forEach(g => prices[g.id] = g.basePrice);
+  return {
+    idx,
+    name: 'Магазин ' + (idx + 1),
+    stock,
+    prices,
+    ops: [],
+    revenue: 0,
+    expense: 0,
+  };
 }
 
-function sell(shop, itemId, qty){
-  const c = catalogOf(itemId);
-  const inv = shop.inv[itemId];
-  if(!inv || inv.qty < qty){
-    // покупатель недоволен — уходит без покупки (не создаём операцию)
-    return false;
-  }
-  const demandMul = S.demand[itemId] || 1;
-  const price = Math.round(c.sell * (0.9 + 0.2*Math.random()) * (shop.stageBonus||1));
-  const sum = price * qty;
-  inv.qty -= qty; inv.sold += qty;
-  shop.cash += sum;
-  pushOp({type:'sale', shop:shop.name, item:c.name, qty, sum,
-          invDelta:`-${qty}`, cashDelta:`+${sum}`});
-  return true;
-}
-
-function withdraw(shop){
-  const amount = Math.floor(shop.cash * 0.1);
-  if(amount<=0){ log(`💸 В ${shop.name} нечего забирать`); return; }
-  shop.cash -= amount;
-  S.withdrawn += amount;
-  pushOp({type:'withdraw', shop:shop.name, item:'—', qty:0, sum:amount,
-          invDelta:'—', cashDelta:`-${amount}`});
-  log(`💸 Игрок забрал ${amount} ₽ из ${shop.name}`);
-}
-
-function autoCheck(){
-  if(!S.auto.on) return;
-  S.shops.forEach(sh=>{
-    for(const id in sh.inv){
-      if(sh.inv[id].qty < S.auto.thr){
-        const c = catalogOf(id);
-        const cost = c.buy * S.auto.qty;
-        if(sh.cash < cost){
-          log(`⚠️ Автозаказ ${c.name} в ${sh.name} отменён: не хватает ${cost} ₽`);
-          continue;
-        }
-        if(!sh.inv[id]) sh.inv[id]={qty:0,bought:0,sold:0};
-        sh.cash -= cost;
-        sh.inv[id].qty += S.auto.qty;
-        sh.inv[id].bought += S.auto.qty;
-        pushOp({type:'auto', shop:sh.name, item:c.name, qty:S.auto.qty, sum:cost,
-                invDelta:`+${S.auto.qty}`, cashDelta:`-${cost}`});
-        document.getElementById('autoLog').innerHTML =
-          `Последнее срабатывание: день ${S.day}, ${sh.name}, ${c.name} +${S.auto.qty} (−${cost} ₽)`;
-      }
-    }
-  });
-}
-
-/* =========================  АДАПТАЦИЯ СПРОСА  ========================= */
-function adaptDemand(){
-  // считаем продажи по каждому товару за последние N операций
-  const last = S.ops.slice(-200);
-  const sold = {};
-  last.forEach(o=>{ if(o.type==='sale' || o.type==='auto'){ /* auto не учитываем */ } if(o.type==='sale'){
-    const c = CATALOG.find(c=>c.name===o.item); if(c) sold[c.id]=(sold[c.id]||0)+o.qty;
-  }});
-  const total = Object.values(sold).reduce((a,b)=>a+b,0) || 1;
-  for(const c of CATALOG){
-    const share = (sold[c.id]||0)/total;
-    // целевой коэффициент: чем чаще берут — тем выше спрос (но в разумных пределах)
-    const target = 0.5 + share*CATALOG.length; // 0.5..1.5 примерно
-    S.demand[c.id] = S.demand[c.id]*0.85 + target*0.15; // EMA
-  }
-}
-
-/* =========================  ДЕНЬ / СЕЗОНЫ  ========================= */
-function dayTick(){
-  S.day++;
-  S.seasonDay++;
-  // сезоны по 15 дней
-  if(S.seasonDay>15){
-    S.seasonDay = 1;
-    S.season = S.season==='high' ? 'low' : 'high';
-    log(S.season==='high' ? '☀️ Начался высокий сезон — больше покупателей' : '❄️ Низкий сезон — покупателей меньше');
-  }
-  autoCheck();
-  adaptDemand();
-}
-
-/* =========================  ПОКУПАТЕЛИ (визуал + симуляция)  ========================= */
-const customers = [];
-function spawnCustomer(){
-  if(S.shops.length===0) return;
-  const sh = S.shops[Math.floor(Math.random()*S.shops.length)];
-  const base = S.season==='high' ? 0.08 : 0.03;
-  const stageMul = S.stage==='stall'?1 : S.stage==='shop'?1.8 : 2.6;
-  if(Math.random() > base*stageMul) return;
-  // выбираем товар с учётом адаптации спроса
-  const items = Object.keys(sh.inv).filter(id=>sh.inv[id].qty>0);
-  if(items.length===0) return;
-  const weights = items.map(id=>S.demand[id]||1);
-  const sum = weights.reduce((a,b)=>a+b,0);
-  let r = Math.random()*sum, pick = items[0];
-  for(let i=0;i<items.length;i++){ r-=weights[i]; if(r<=0){ pick=items[i]; break; } }
-  customers.push({
-    shop: sh, item: pick, qty: 1+Math.floor(Math.random()*3),
-    x: sh.x + sh.w/2 + (Math.random()*60-30),
-    y: sh.y + sh.h + 20,
-    tx: sh.x + sh.w/2 + (Math.random()*40-20),
-    ty: sh.y + sh.h - 20,
-    state:'walk', t:0, color:`hsl(${Math.random()*360},60%,65%)`
-  });
-}
-
-function updateCustomers(dt){
-  for(let i=customers.length-1;i>=0;i--){
-    const c = customers[i];
-    const sh = c.shop;
-    if(c.state==='walk'){
-      const dx=c.tx-c.x, dy=c.ty-c.y, d=Math.hypot(dx,dy);
-      if(d<2){ c.state='buy'; c.t=0; }
-      else { const s=60*dt; c.x+=dx/d*s; c.y+=dy/d*s; }
-    } else if(c.state==='buy'){
-      c.t += dt;
-      if(c.t>0.4){
-        const ok = sell(sh, c.item, c.qty);
-        c.state = ok ? 'happy' : 'sad';
-        c.t = 0;
-      }
-    } else if(c.state==='happy' || c.state==='sad'){
-      c.t += dt;
-      c.y += 40*dt;
-      if(c.t>1.2) customers.splice(i,1);
-    }
-  }
-}
-
-/* =========================  РАСШИРЕНИЕ  ========================= */
-function canExpand1(){
-  return S.stage==='stall' && S.revenue>=30000 && totalCash()>=15000 && allItemsInStock()>=4;
-}
-function canExpand2(){
-  return S.stage==='shop' && S.revenue>=200000 && totalCash()>=80000 && S.ops.length>=200;
-}
-function expand1(){
-  if(!canExpand1()) return;
-  S.shops[0].cash -= 15000;
-  S.shops[0].name = 'Магазин №1';
-  S.stage='shop';
-  // разблокируем 2 новых товара
-  const locked = CATALOG.filter(c=>!S.shops[0].inv[c.id]);
-  locked.slice(0,2).forEach(c=>{ S.shops[0].inv[c.id]={qty:5,bought:0,sold:0}; });
-  log('🏬 Ларёк стал магазином! Открыты новые товары и автоматизация.');
-  save();
-}
-function expand2(){
-  if(!canExpand2()) return;
-  S.shops[0].cash -= 80000;
-  S.stage='chain';
-  S.shops.push(makeShop('Магазин №2', 5000, ['bread','milk','cheese','coffee']));
-  log('🏢 Открыта сеть! Появился второй магазин и адаптация спроса.');
-  save();
-}
-
-/* =========================  МАССОВАЯ ГЕНЕРАЦИЯ  ========================= */
-function generateDays(n){
-  for(let d=0; d<n; d++){
-    dayTick();
-    // несколько «тихих» тиков покупателей без анимации
-    const base = S.season==='high' ? 14 : 6;
-    const stageMul = S.stage==='stall'?1 : S.stage==='shop'?1.8 : 2.6;
-    const total = Math.round(base*stageMul);
-    for(let k=0;k<total;k++){
-      const sh = S.shops[Math.floor(Math.random()*S.shops.length)];
-      const items = Object.keys(sh.inv).filter(id=>sh.inv[id].qty>0);
-      if(items.length===0) continue;
-      const weights = items.map(id=>S.demand[id]||1);
-      const sum = weights.reduce((a,b)=>a+b,0);
-      let r=Math.random()*sum, pick=items[0];
-      for(let i=0;i<items.length;i++){ r-=weights[i]; if(r<=0){ pick=items[i]; break; } }
-      sell(sh, pick, 1+Math.floor(Math.random()*3));
-    }
-  }
-  log(`⚡ Сгенерировано ${n} дней операций`);
-  save();
-}
-
-/* =========================  ОТРИСОВКА  ========================= */
+// ================== ГЕОМЕТРИЯ КАРТЫ ==================
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 
-function layoutShops(){
-  const W = cv.width, H = cv.height;
-  if(S.shops.length===1){
-    const sh=S.shops[0]; sh.w=260; sh.h=180; sh.x=W/2-sh.w/2; sh.y=H/2-sh.h/2-20;
+const ROADS = {
+  top:    { x1: 0, y1: 80,  x2: cv.width, y2: 120, center: 100, dir: 'h' },
+  bottom: { x1: 0, y1: 540, x2: cv.width, y2: 580, center: 560, dir: 'h' },
+  left:   { x1: 60,  y1: 0, x2: 100, y2: cv.height, center: 80,  dir: 'v' },
+  right:  { x1: 800, y1: 0, x2: 840, y2: cv.height, center: 820, dir: 'v' },
+};
+
+const SIDEWALKS = {
+  topOuter:    { y1: 65,  y2: 80,  x1: 0, x2: cv.width, dir: 'h', cy: 72  },
+  topInner:    { y1: 120, y2: 135, x1: 0, x2: cv.width, dir: 'h', cy: 127 },
+  bottomOuter: { y1: 580, y2: 595, x1: 0, x2: cv.width, dir: 'h', cy: 587 },
+  bottomInner: { y1: 525, y2: 540, x1: 0, x2: cv.width, dir: 'h', cy: 532 },
+  leftOuter:   { x1: 45,  x2: 60,  y1: 0, y2: cv.height, dir: 'v', cx: 52  },
+  leftInner:   { x1: 100, x2: 115, y1: 0, y2: cv.height, dir: 'v', cx: 107 },
+  rightOuter:  { x1: 785, x2: 800, y1: 0, y2: cv.height, dir: 'v', cx: 792 },
+  rightInner:  { x1: 840, x2: 855, y1: 0, y2: cv.height, dir: 'v', cx: 847 },
+};
+
+function shopRect(idx) {
+  const positions = [
+    { x: 120, y: 180, w: 180, h: 140 },
+    { x: 400, y: 180, w: 180, h: 140 },
+    { x: 120, y: 340, w: 180, h: 140 },
+    { x: 400, y: 340, w: 180, h: 140 },
+  ];
+  return positions[idx] || positions[0];
+}
+
+function getShopAccess(shopIdx) {
+  const r = shopRect(shopIdx);
+  const cx = r.x + r.w/2;
+  if (shopIdx === 0 || shopIdx === 1) {
+    return {
+      road: 'top',
+      roadAccess: [cx, 135],
+      entrance: [cx, r.y],
+      doorSide: 'top',
+      sidewalkY: 127,
+    };
   } else {
-    const gap=60;
-    const w=240, h=170;
-    S.shops.forEach((sh,i)=>{
-      sh.w=w; sh.h=h;
-      sh.x = (W/(S.shops.length+1))*(i+1) - w/2;
-      sh.y = H/2 - h/2 - 10;
-    });
+    return {
+      road: 'bottom',
+      roadAccess: [cx, 525],
+      entrance: [cx, r.y + r.h],
+      doorSide: 'bottom',
+      sidewalkY: 532,
+    };
   }
 }
 
-function drawWorld(){
-  layoutShops();
-  ctx.clearRect(0,0,cv.width,cv.height);
-  // пол
-  ctx.fillStyle='#132033'; ctx.fillRect(0,0,cv.width,cv.height);
-  // плитка
-  ctx.strokeStyle='#1b2a44'; ctx.lineWidth=1;
-  for(let x=0;x<cv.width;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,cv.height); ctx.stroke(); }
-  for(let y=0;y<cv.height;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cv.width,y); ctx.stroke(); }
+// ================== СОХРАНЕНИЕ ==================
+function save() {
+  try {
+    const s = JSON.parse(JSON.stringify(state));
+    s.customers = []; s.suppliers = []; s.passersby = [];
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  } catch(e) { console.error(e); }
+}
 
-  S.shops.forEach(sh=>{
-    // стены
-    ctx.fillStyle='#2a3a58'; ctx.fillRect(sh.x-6,sh.y-6,sh.w+12,sh.h+12);
-    ctx.fillStyle='#34476a'; ctx.fillRect(sh.x,sh.y,sh.w,sh.h);
-    // прилавок
-    ctx.fillStyle='#6b4a2b';
-    ctx.fillRect(sh.x+20, sh.y+sh.h-40, sh.w-40, 14);
-    // полки с товарами
-    const items = Object.keys(sh.inv);
-    items.forEach((id,i)=>{
-      const c = catalogOf(id);
-      const px = sh.x+20 + i*46;
-      const py = sh.y+14;
-      ctx.fillStyle='#1a2233'; ctx.fillRect(px,py,40,60);
-      ctx.fillStyle=c.color;
-      const q = Math.min(10, sh.inv[id].qty);
-      for(let k=0;k<q;k++){
-        ctx.fillRect(px+4+(k%5)*7, py+6+Math.floor(k/5)*14, 6, 10);
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    state = s;
+    state.customers = []; state.suppliers = []; state.passersby = [];
+    if (!state.demand) state.demand = {};
+    if (!state.dailySales) state.dailySales = {};
+    if (!state.lastSaleDay) state.lastSaleDay = {};
+    if (!state.auto) state.auto = { order: false, threshold: 5, orderSize: 10, skipStagnant: true, price: false, priceMode: 0 };
+    if (state.auto.orderSize === undefined) state.auto.orderSize = 10;
+    if (state.auto.skipStagnant === undefined) state.auto.skipStagnant = true;
+    return true;
+  } catch(e) { return false; }
+}
+
+// ================== ЛОГИКА ==================
+function addLog(msg, cls='') {
+  state.logs.unshift({ msg, cls, t: state.tick });
+  if (state.logs.length > 100) state.logs.pop();
+}
+
+function availableGoods() {
+  return GOODS.filter(g => g.stage <= state.stage);
+}
+
+function getDemand(id) { return state.demand[id] ?? 1.0; }
+function setDemand(id, v) { state.demand[id] = Math.max(0.8, Math.min(1.2, v)); } // было 0.75..1.25
+
+function stockQty(shop, goodId) {
+  const arr = shop.stock[goodId] || [];
+  return arr.reduce((s,p) => s + p.qty, 0);
+}
+
+function getBatches(shop, goodId) {
+  const arr = shop.stock[goodId] || [];
+  return arr.map(p => ({ daysLeft: p.expireDay - state.day, qty: p.qty }));
+}
+
+function isStagnant(goodId) {
+  const lastSale = state.lastSaleDay[goodId];
+  if (lastSale === undefined) return false;
+  return (state.day - lastSale) >= 2;
+}
+
+function getMorningDiscount() {
+  const hour = Math.floor(state.tick / 60) % 24;
+  return (hour >= 6 && hour < 10) ? 0.9 : 1.0;
+}
+
+function removeExpired() {
+  state.shops.forEach(shop => {
+    availableGoods().forEach(g => {
+      const arr = shop.stock[g.id];
+      if (!arr) return;
+      const before = stockQty(shop, g.id);
+      shop.stock[g.id] = arr.filter(p => p.expireDay > state.day);
+      const after = stockQty(shop, g.id);
+      const lost = before - after;
+      if (lost > 0) {
+        const value = lost * g.cost;
+        shop.ops.push({ day: state.day, type: 'expire', goodId: g.id, qty: lost, sum: -value, cashDelta: 0, stockDelta: -lost });
+        shop.expense += value;
+        state.totalExpense += value;
+        addLog(`🗑 ${shop.name}: списано ${lost}×${g.name} (просрочка)`, 'expire');
       }
-      ctx.fillStyle='#e8eef7'; ctx.font='10px system-ui';
-      ctx.fillText(c.name.slice(0,6), px+2, py+56);
     });
-    // вывеска
-    ctx.fillStyle='#0f1622';
-    ctx.fillRect(sh.x, sh.y-26, sh.w, 20);
-    ctx.fillStyle='#ffd36e'; ctx.font='bold 13px system-ui';
-    ctx.fillText(sh.name, sh.x+10, sh.y-11);
-    // касса
-    ctx.fillStyle='#ffd36e';
-    ctx.fillRect(sh.x+sh.w-40, sh.y+sh.h-36, 20, 10);
-    ctx.fillStyle='#0f1622'; ctx.font='10px system-ui';
-    ctx.fillText(`${sh.cash|0}₽`, sh.x+sh.w-70, sh.y+sh.h-44);
   });
+}
 
-  // покупатели
-  customers.forEach(c=>{
-    ctx.fillStyle = c.color;
-    ctx.beginPath(); ctx.arc(c.x, c.y, 8, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle='#0f1622';
-    ctx.fillRect(c.x-3,c.y-3,2,2); ctx.fillRect(c.x+1,c.y-3,2,2);
-    if(c.state==='happy'){ ctx.fillStyle='#7bd389'; ctx.fillText('✓', c.x-3, c.y-10); }
-    if(c.state==='sad'){ ctx.fillStyle='#ff7a7a'; ctx.fillText('✗', c.x-3, c.y-10); }
+function updateDailyDemand() {
+  availableGoods().forEach(g => {
+    const sales = state.dailySales[g.id] || 0;
+    const cur = getDemand(g.id);
+    if (sales === 0) {
+      // Товар не продавался — спрос растёт сильнее
+      setDemand(g.id, cur + 0.04); // было 0.03
+    } else if (sales <= 2) {
+      setDemand(g.id, cur + 0.02); // было 0.01
+    }
   });
+  state.dailySales = {};
+}
 
-  // поставщик (периодически появляется сверху)
-  if(S._supplierT>0){
-    const sh = S.shops[S._supplierShop|0];
-    const x = sh.x+sh.w/2, y = sh.y-40 + (1-S._supplierT)*40;
-    ctx.fillStyle='#6aa9ff'; ctx.fillRect(x-14,y-10,28,20);
-    ctx.fillStyle='#0f1622'; ctx.font='11px system-ui';
-    ctx.fillText('🚚 поставка', x-28, y-14);
+function chargeInterest() {
+  if (state.debt <= 0) return;
+  const interest = Math.round(state.debt * 0.03);
+  state.debt += interest;
+  state.totalInterest += interest;
+  state.shops[0].ops.push({ day: state.day, type: 'interest', goodId: '-', qty: 0, sum: -interest, cashDelta: -interest, stockDelta: 0 });
+  addLog(`🏦 Начислены проценты: ${interest}₽ (долг ${state.debt}₽)`, 'credit');
+  if (state.debt >= state.debtMax) {
+    addLog(`✅ Кредит погашен полностью`, 'credit');
+    state.debt = 0; state.debtMax = 0;
+  }
+}
+
+function tryPurchase(shop, goodId, qty) {
+  const g = GOODS.find(x => x.id === goodId);
+  const currentQty = stockQty(shop, goodId);
+  const canAdd = SLOT_CAP - currentQty;
+  const realQty = Math.min(qty, canAdd);
+  if (realQty <= 0) return false;
+  
+  const discount = getMorningDiscount();
+  const unitCost = Math.round(g.cost * discount);
+  const cost = realQty * unitCost;
+  
+  let cashDelta = -cost;
+  let borrowed = 0;
+  if (state.cash < cost) {
+    borrowed = cost - state.cash;
+    state.cash = 0;
+    state.debt += borrowed;
+    state.debtMax = Math.max(state.debtMax, Math.round(borrowed * 1.3));
+    addLog(`⚠ Недостаточно средств, взят кредит ${borrowed}₽`, 'credit');
+  } else {
+    state.cash -= cost;
+  }
+  state.totalExpense += cost;
+  shop.expense += cost;
+  if (!shop.stock[goodId]) shop.stock[goodId] = [];
+  shop.stock[goodId].push({ qty: realQty, expireDay: state.day + g.shelf });
+  shop.ops.push({ day: state.day, type: 'purchase', goodId, qty: realQty, sum: -cost, cashDelta, stockDelta: realQty });
+  
+  const discountMsg = discount < 1 ? ` 🌅(скидка -10%)` : '';
+  addLog(`📥 ${shop.name}: закуплено ${realQty}×${g.name} за ${cost}₽${discountMsg}${borrowed?` (кредит ${borrowed}₽)`:''}`, '');
+  return true;
+}
+
+function trySell(shop, goodId) {
+  const arr = shop.stock[goodId];
+  if (!arr || arr.length === 0) return 0;
+  const price = shop.prices[goodId];
+  const g = GOODS.find(x => x.id === goodId);
+  arr[0].qty -= 1;
+  if (arr[0].qty <= 0) arr.shift();
+  state.cash += price;
+  state.totalRevenue += price;
+  shop.revenue += price;
+  shop.ops.push({ day: state.day, type: 'sale', goodId, qty: 1, sum: price, cashDelta: price, stockDelta: -1 });
+  setDemand(goodId, getDemand(goodId) - 0.01); // было -0.015
+  state.dailySales[goodId] = (state.dailySales[goodId] || 0) + 1;
+  state.lastSaleDay[goodId] = state.day; // запоминаем день последней продажи
+  return 1;
+}
+
+function autoOrder() {
+  if (!state.auto.order) return;
+  const th = state.auto.threshold;
+  const size = state.auto.orderSize || 10;
+  const skipStagnant = state.auto.skipStagnant !== false;
+  
+  state.shops.forEach(shop => {
+    availableGoods().forEach(g => {
+      const q = stockQty(shop, g.id);
+      if (q < th) {
+        // Пропускаем залежавшиеся товары
+        if (skipStagnant && isStagnant(g.id)) {
+          return;
+        }
+        const need = Math.min(size, SLOT_CAP - q);
+        if (need > 0 && tryPurchase(shop, g.id, need)) {
+          addLog(`🤖 Авто-заказ: ${shop.name} +${need}×${g.name}`, 'auto');
+        }
+      }
+    });
+  });
+}
+
+function autoPrice() {
+  if (!state.auto.price) return;
+  const mode = parseFloat(state.auto.priceMode);
+  state.shops.forEach(shop => {
+    availableGoods().forEach(g => {
+      const minPrice = Math.ceil(g.cost * MIN_MARGIN);
+      const newPrice = Math.max(minPrice, Math.round(g.basePrice * (1 + mode)));
+      shop.prices[g.id] = newPrice;
+    });
+  });
+  addLog(`🤖 Авто-цены установлены: маржа ${Math.round(mode*100)}%`, 'auto');
+}
+
+function tryUpgrade() {
+  const st = STAGES[state.stage];
+  if (!st.nextRev) {
+    if (state.shops.length < st.maxShops) {
+      if (state.cash >= st.nextCost) {
+        state.cash -= st.nextCost;
+        state.totalUpgrade += st.nextCost;
+        state.shops.push(makeShop(state.shops.length));
+        state.shops[state.shops.length-1].ops.push({ day: state.day, type: 'upgrade', goodId: '-', qty: 0, sum: -st.nextCost, cashDelta: -st.nextCost, stockDelta: 0 });
+        addLog(`🏗 Открыт ${state.shops[state.shops.length-1].name}!`, '');
+        return true;
+      }
+    }
+    return false;
+  }
+  if (state.shops[0].revenue >= st.nextRev && state.cash >= st.nextCost) {
+    state.cash -= st.nextCost;
+    state.totalUpgrade += st.nextCost;
+    state.stage++;
+    state.shops.forEach(shop => {
+      availableGoods().forEach(g => {
+        if (!shop.stock[g.id]) shop.stock[g.id] = [];
+        if (shop.prices[g.id] === undefined) shop.prices[g.id] = g.basePrice;
+      });
+      shop.ops.push({ day: state.day, type: 'upgrade', goodId: '-', qty: 0, sum: -st.nextCost, cashDelta: -st.nextCost, stockDelta: 0 });
+    });
+    addLog(`🎉 Переход на этап: ${STAGES[state.stage].name}!`, '');
+    return true;
+  }
+  return false;
+}
+
+// ================== ДВИЖЕНИЕ ПО ПУТИ ==================
+function moveAlongPath(e) {
+  if (e.wpIdx >= e.path.length) return true;
+  const [tx, ty] = e.path[e.wpIdx];
+  const dx = tx - e.x, dy = ty - e.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 2) {
+    e.wpIdx++;
+    return e.wpIdx >= e.path.length;
+  }
+  e.x += dx/d * e.speed;
+  e.y += dy/d * e.speed;
+  return false;
+}
+
+// ================== СПАВН ==================
+function spawnCustomer() {
+  const highSeason = isHighSeason();
+  const shopMultiplier = Math.min(3, state.shops.length);
+  const rate = (highSeason ? 0.09 : 0.03) * shopMultiplier;
+  if (Math.random() > rate) return;
+  const shopIdx = Math.floor(Math.random() * state.shops.length);
+  const acc = getShopAccess(shopIdx);
+
+  const fromLeft = Math.random() < 0.5;
+  const startX = fromLeft ? -20 : cv.width + 20;
+  const startY = acc.sidewalkY;
+
+  const wantsToBuy = Math.random() < 0.85;
+  let path;
+  if (wantsToBuy) {
+    path = [
+      [startX, startY],
+      [acc.roadAccess[0], startY],
+      acc.roadAccess,
+      acc.entrance,
+    ];
+  } else {
+    const endX = fromLeft ? cv.width + 20 : -20;
+    path = [[startX, startY], [endX, startY]];
   }
 
-  // подпись сезона
-  ctx.fillStyle = S.season==='high' ? '#ffd36e' : '#9fd6ff';
-  ctx.font='12px system-ui';
-  ctx.fillText(S.season==='high'?'☀️ высокий сезон':'❄️ низкий сезон', 10, 20);
-  ctx.fillText(`День ${S.day}`, 10, 36);
+  state.customers.push({
+    x: startX, y: startY,
+    path, wpIdx: 0,
+    shopIdx, wantsToBuy,
+    speed: 0.9 + Math.random()*0.5,
+    state: 'walking',
+    browseTime: 0,
+    color: `hsl(${Math.random()*360}, 60%, 55%)`,
+  });
 }
 
-S._supplierT = 0;
-function triggerSupplier(shopIdx){
-  S._supplierShop = shopIdx; S._supplierT = 1;
+function spawnSupplier() {
+  if (state.suppliers.length > 0) return;
+  if (state.tick - state.lastSupplierSpawn < 6*60) return;
+  if (Math.random() > 0.03) return;
+  const shopIdx = Math.floor(Math.random() * state.shops.length);
+  const acc = getShopAccess(shopIdx);
+  const road = ROADS[acc.road];
+  const r = shopRect(shopIdx);
+
+  const fromLeft = Math.random() < 0.5;
+  const startX = fromLeft ? -40 : cv.width + 40;
+  const startY = road.center;
+  const roadEdge = [r.x + r.w/2, road.center];
+
+  const path = [[startX, startY], roadEdge];
+
+  state.suppliers.push({
+    x: startX, y: startY,
+    path, wpIdx: 0,
+    shopIdx,
+    state: 'coming',
+    speed: 1.3,
+    unloadTime: 0,
+  });
+  state.lastSupplierSpawn = state.tick;
 }
 
-/* =========================  РЕНДЕР UI  ========================= */
-function renderStats(){
-  document.getElementById('sDay').textContent = S.day;
-  document.getElementById('sSeason').textContent = S.season==='high'?'высокий':'низкий';
-  document.getElementById('sStage').textContent = S.stage==='stall'?'Ларёк':S.stage==='shop'?'Магазин':'Сеть';
-  document.getElementById('sShops').textContent = S.shops.length;
-  document.getElementById('sCash').textContent = (totalCash()|0).toLocaleString('ru-RU');
-  document.getElementById('sWithdraw').textContent = (S.withdrawn|0).toLocaleString('ru-RU');
-  document.getElementById('sRev').textContent = (S.revenue|0).toLocaleString('ru-RU');
-  document.getElementById('sExp').textContent = (S.expenses|0).toLocaleString('ru-RU');
+function spawnPasserby() {
+  if (Math.random() > 0.06) return;
+  const sidewalks = [
+    { cy: SIDEWALKS.topOuter.cy,    dir: 'h' },
+    { cy: SIDEWALKS.topInner.cy,    dir: 'h' },
+    { cy: SIDEWALKS.bottomOuter.cy, dir: 'h' },
+    { cy: SIDEWALKS.bottomInner.cy, dir: 'h' },
+    { cx: SIDEWALKS.leftOuter.cx,   dir: 'v' },
+    { cx: SIDEWALKS.leftInner.cx,   dir: 'v' },
+    { cx: SIDEWALKS.rightOuter.cx,  dir: 'v' },
+    { cx: SIDEWALKS.rightInner.cx,  dir: 'v' },
+  ];
+  const sw = sidewalks[Math.floor(Math.random() * sidewalks.length)];
 
-  document.getElementById('chipDemand').textContent = 'Спрос: ' + (S.season==='high'?'высокий':'низкий');
-  document.getElementById('chipAuto').textContent = 'Автозаказ: ' + (S.auto.on?'вкл':'выкл');
+  let startX, startY, endX, endY;
+  if (sw.dir === 'h') {
+    const fromLeft = Math.random() < 0.5;
+    startX = fromLeft ? -20 : cv.width + 20;
+    endX = fromLeft ? cv.width + 20 : -20;
+    startY = endY = sw.cy;
+  } else {
+    const fromTop = Math.random() < 0.5;
+    startY = fromTop ? -20 : cv.height + 20;
+    endY = fromTop ? cv.height + 20 : -20;
+    startX = endX = sw.cx;
+  }
 
-  // прогресс-бары этапов
-  const p1 = Math.min(100, (S.revenue/30000*40 + Math.min(totalCash(),15000)/15000*40 + Math.min(allItemsInStock(),4)/4*20));
-  document.getElementById('barS1').style.width = (S.stage==='stall'?p1:100)+'%';
-  document.getElementById('btnExpand1').disabled = !canExpand1() || S.stage!=='stall';
-  const p2 = Math.min(100, (S.revenue/200000*40 + Math.min(totalCash(),80000)/80000*40 + Math.min(S.ops.length,200)/200*20));
-  document.getElementById('barS2').style.width = (S.stage==='shop'?p2:(S.stage==='chain'?100:0))+'%';
-  document.getElementById('btnExpand2').disabled = !canExpand2() || S.stage!=='shop';
-
-  // подсказка этапа
-  const hint = document.getElementById('stageHint');
-  if(S.stage==='stall') hint.textContent='Ларёк: 4 товара, базовые продажи. Заработайте и расширьтесь до магазина.';
-  else if(S.stage==='shop') hint.textContent='Магазин: больше товаров и покупателей, доступна автоматизация. Цель — сеть.';
-  else hint.textContent=`Сеть: ${S.shops.length} магазина, адаптация спроса, массовая генерация дней.`;
-
-  // фильтр магазинов
-  const sel = document.getElementById('filterShop');
-  const cur = sel.value;
-  sel.innerHTML = '<option value="">Все магазины</option>' + S.shops.map(s=>`<option>${s.name}</option>`).join('');
-  sel.value = cur;
+  state.passersby.push({
+    x: startX, y: startY,
+    path: [[startX, startY], [endX, endY]],
+    wpIdx: 0,
+    speed: 0.6 + Math.random()*0.4,
+    color: `hsl(${Math.random()*360}, 30%, 45%)`,
+  });
 }
 
-function renderOps(){
-  const q = document.getElementById('search').value.toLowerCase();
-  const ft = document.getElementById('filterType').value;
-  const fs = document.getElementById('filterShop').value;
-  const tbody = document.querySelector('#opsTable tbody');
-  const rows = S.ops.slice().reverse().filter(o=>{
-    if(ft && o.type!==ft) return false;
-    if(fs && o.shop!==fs) return false;
-    if(q){
-      const hay = (o.type+o.shop+o.item).toLowerCase();
-      if(!hay.includes(q)) return false;
+// ================== ОБНОВЛЕНИЕ ==================
+function updateEntities() {
+  state.customers = state.customers.filter(c => {
+    if (c.state === 'walking') {
+      if (moveAlongPath(c)) {
+        if (c.wantsToBuy) {
+          c.state = 'browsing';
+          c.browseTime = 40 + Math.random()*40;
+        } else {
+          return false;
+        }
+      }
+    } else if (c.state === 'browsing') {
+      c.browseTime--;
+      if (c.browseTime <= 0) {
+        const shop = state.shops[c.shopIdx];
+        const goods = availableGoods();
+        const candidates = goods.filter(g => stockQty(shop, g.id) > 0);
+        if (candidates.length > 0) {
+          const weights = candidates.map(g => getDemand(g.id));
+          const total = weights.reduce((a,b)=>a+b,0);
+          let r = Math.random() * total;
+          let chosen = candidates[0];
+          for (let i=0; i<candidates.length; i++) {
+            r -= weights[i];
+            if (r <= 0) { chosen = candidates[i]; break; }
+          }
+          const priceRatio = shop.prices[chosen.id] / chosen.basePrice;
+          const demand = getDemand(chosen.id);
+          const buyChance = Math.max(0.4, Math.min(0.98, demand / priceRatio));
+          if (Math.random() < buyChance) {
+            trySell(shop, chosen.id);
+          } else {
+            addLog(`👤 Покупатель ушёл из ${shop.name} без покупки`, '');
+          }
+        }
+        const acc = getShopAccess(c.shopIdx);
+        const exitLeft = Math.random() < 0.5;
+        const exitX = exitLeft ? -20 : cv.width + 20;
+        c.path = [
+          acc.entrance,
+          acc.roadAccess,
+          [acc.roadAccess[0], acc.sidewalkY],
+          [exitX, acc.sidewalkY],
+        ];
+        c.wpIdx = 0;
+        c.state = 'leaving';
+      }
+    } else if (c.state === 'leaving') {
+      if (moveAlongPath(c)) return false;
     }
     return true;
-  }).slice(0,300);
-  tbody.innerHTML = rows.map(o=>`
-    <tr>
-      <td>${o.id}</td><td>${o.day}</td>
-      <td><span class="pill">${typeLabel(o.type)}</span></td>
-      <td>${o.shop}</td><td>${o.item}</td>
-      <td>${o.qty||''}</td>
-      <td class="${o.sum>=0?'gold':''}">${o.sum|0} ₽</td>
-      <td class="${(o.invDelta||'').startsWith('+')?'ok':(o.invDelta||'').startsWith('-')?'bad':''}">${o.invDelta}</td>
-      <td class="${(o.cashDelta||'').startsWith('+')?'ok':'bad'}">${o.cashDelta}</td>
-    </tr>`).join('');
-}
-function typeLabel(t){
-  return {sale:'Продажа',purchase:'Закупка',withdraw:'Снятие',auto:'Автозаказ'}[t]||t;
+  });
+
+  state.suppliers = state.suppliers.filter(s => {
+    if (s.state === 'coming') {
+      if (moveAlongPath(s)) {
+        s.state = 'unloading';
+        s.unloadTime = 60;
+      }
+    } else if (s.state === 'unloading') {
+      s.unloadTime--;
+      if (s.unloadTime <= 0) {
+        const shop = state.shops[s.shopIdx];
+        const goods = availableGoods();
+        goods.forEach(g => {
+          const q = stockQty(shop, g.id);
+          if (q < 10) {
+            tryPurchase(shop, g.id, Math.min(10, SLOT_CAP - q));
+          }
+        });
+        const acc = getShopAccess(s.shopIdx);
+        const road = ROADS[acc.road];
+        const exitLeft = s.x < cv.width / 2;
+        const exitX = exitLeft ? -40 : cv.width + 40;
+        s.path = [[s.x, s.y], [exitX, road.center]];
+        s.wpIdx = 0;
+        s.state = 'leaving';
+      }
+    } else if (s.state === 'leaving') {
+      if (moveAlongPath(s)) return false;
+    }
+    return true;
+  });
+
+  state.passersby = state.passersby.filter(p => {
+    if (moveAlongPath(p)) return false;
+    return true;
+  });
 }
 
-function renderInv(){
-  const q = document.getElementById('search').value.toLowerCase();
-  const tbody = document.querySelector('#invTable tbody');
-  const rows=[];
-  S.shops.forEach(sh=>{
-    for(const id in sh.inv){
-      const c = catalogOf(id);
-      const inv = sh.inv[id];
-      const hay = (sh.name+c.name).toLowerCase();
-      if(q && !hay.includes(q)) continue;
-      rows.push(`<tr>
-        <td>${sh.name}</td><td>${c.name}</td>
-        <td>${inv.qty}</td><td>${inv.bought}</td><td>${inv.sold}</td>
-        <td>${S.auto.thr}</td>
-      </tr>`);
+// ================== РЕНДЕР ==================
+function isHighSeason() {
+  const d = ((state.day - 1) % 30) + 1;
+  return d <= 15;
+}
+
+function drawRoads() {
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillRect(ROADS.top.x1, ROADS.top.y1, ROADS.top.x2 - ROADS.top.x1, ROADS.top.y2 - ROADS.top.y1);
+  ctx.fillRect(ROADS.bottom.x1, ROADS.bottom.y1, ROADS.bottom.x2 - ROADS.bottom.x1, ROADS.bottom.y2 - ROADS.bottom.y1);
+  ctx.fillRect(ROADS.left.x1, ROADS.left.y1, ROADS.left.x2 - ROADS.left.x1, ROADS.left.y2 - ROADS.left.y1);
+  ctx.fillRect(ROADS.right.x1, ROADS.right.y1, ROADS.right.x2 - ROADS.right.x1, ROADS.right.y2 - ROADS.right.y1);
+
+  ctx.strokeStyle = '#ffd369';
+  ctx.setLineDash([12, 12]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, ROADS.top.center); ctx.lineTo(cv.width, ROADS.top.center);
+  ctx.moveTo(0, ROADS.bottom.center); ctx.lineTo(cv.width, ROADS.bottom.center);
+  ctx.moveTo(ROADS.left.center, 0); ctx.lineTo(ROADS.left.center, cv.height);
+  ctx.moveTo(ROADS.right.center, 0); ctx.lineTo(ROADS.right.center, cv.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawSidewalkTile(x, y, w, h) {
+  ctx.fillStyle = '#9a9a9a';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#5a5a5a';
+  ctx.lineWidth = 1;
+  const tileSize = 12;
+  for (let i = x; i <= x + w; i += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(i, y);
+    ctx.lineTo(i, y + h);
+    ctx.stroke();
+  }
+  for (let j = y; j <= y + h; j += tileSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, j);
+    ctx.lineTo(x + w, j);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let i = x; i < x + w; i += tileSize) {
+    for (let j = y; j < y + h; j += tileSize) {
+      if ((Math.floor((i-x)/tileSize) + Math.floor((j-y)/tileSize)) % 2 === 0) {
+        ctx.fillRect(i+1, j+1, tileSize-2, tileSize-2);
+      }
     }
+  }
+}
+
+function drawSidewalks() {
+  drawSidewalkTile(SIDEWALKS.topOuter.x1, SIDEWALKS.topOuter.y1, SIDEWALKS.topOuter.x2 - SIDEWALKS.topOuter.x1, SIDEWALKS.topOuter.y2 - SIDEWALKS.topOuter.y1);
+  drawSidewalkTile(SIDEWALKS.topInner.x1, SIDEWALKS.topInner.y1, SIDEWALKS.topInner.x2 - SIDEWALKS.topInner.x1, SIDEWALKS.topInner.y2 - SIDEWALKS.topInner.y1);
+  drawSidewalkTile(SIDEWALKS.bottomOuter.x1, SIDEWALKS.bottomOuter.y1, SIDEWALKS.bottomOuter.x2 - SIDEWALKS.bottomOuter.x1, SIDEWALKS.bottomOuter.y2 - SIDEWALKS.bottomOuter.y1);
+  drawSidewalkTile(SIDEWALKS.bottomInner.x1, SIDEWALKS.bottomInner.y1, SIDEWALKS.bottomInner.x2 - SIDEWALKS.bottomInner.x1, SIDEWALKS.bottomInner.y2 - SIDEWALKS.bottomInner.y1);
+  drawSidewalkTile(SIDEWALKS.leftOuter.x1, SIDEWALKS.leftOuter.y1, SIDEWALKS.leftOuter.x2 - SIDEWALKS.leftOuter.x1, SIDEWALKS.leftOuter.y2 - SIDEWALKS.leftOuter.y1);
+  drawSidewalkTile(SIDEWALKS.leftInner.x1, SIDEWALKS.leftInner.y1, SIDEWALKS.leftInner.x2 - SIDEWALKS.leftInner.x1, SIDEWALKS.leftInner.y2 - SIDEWALKS.leftInner.y1);
+  drawSidewalkTile(SIDEWALKS.rightOuter.x1, SIDEWALKS.rightOuter.y1, SIDEWALKS.rightOuter.x2 - SIDEWALKS.rightOuter.x1, SIDEWALKS.rightOuter.y2 - SIDEWALKS.rightOuter.y1);
+  drawSidewalkTile(SIDEWALKS.rightInner.x1, SIDEWALKS.rightInner.y1, SIDEWALKS.rightInner.x2 - SIDEWALKS.rightInner.x1, SIDEWALKS.rightInner.y2 - SIDEWALKS.rightInner.y1);
+
+  state.shops.forEach((shop, idx) => {
+    const acc = getShopAccess(idx);
+    const r = shopRect(idx);
+    const sidewalkWidth = 40;
+    const cx = r.x + r.w / 2;
+
+    if (acc.doorSide === 'top') {
+      drawSidewalkTile(cx - sidewalkWidth/2, 135, sidewalkWidth, r.y - 135);
+    } else {
+      drawSidewalkTile(cx - sidewalkWidth/2, r.y + r.h, sidewalkWidth, 525 - (r.y + r.h));
+    }
+  });
+}
+
+function render() {
+  ctx.fillStyle = '#3a6b1f';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  drawRoads();
+  drawSidewalks();
+
+  state.shops.forEach((shop, idx) => {
+    const r = shopRect(idx);
+    const acc = getShopAccess(idx);
+    const active = idx === state.currentShopIdx;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(r.x + 4, r.y + 4, r.w, r.h);
+
+    ctx.fillStyle = active ? '#d4a574' : '#a8865a';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+
+    ctx.fillStyle = active ? '#8b3a3a' : '#6b2a2a';
+    ctx.beginPath();
+    ctx.moveTo(r.x - 10, r.y);
+    ctx.lineTo(r.x + r.w/2, r.y - 30);
+    ctx.lineTo(r.x + r.w + 10, r.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#4a2a1a';
+    if (acc.doorSide === 'top') {
+      ctx.fillRect(r.x + r.w/2 - 15, r.y, 30, 20);
+    } else {
+      ctx.fillRect(r.x + r.w/2 - 15, r.y + r.h - 20, 30, 20);
+    }
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(shop.name, r.x + r.w/2, r.y - 35);
+
+    const goods = availableGoods();
+    const cols = Math.min(4, Math.ceil(Math.sqrt(goods.length)));
+    const rows = Math.ceil(goods.length / cols);
+    const sw = (r.w - 20) / cols;
+    const sh = (r.h - 60) / rows;
+    goods.forEach((g, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const sx = r.x + 10 + col * sw;
+      const sy = r.y + 20 + row * sh;
+      const batches = getBatches(shop, g.id);
+      const totalQ = batches.reduce((s,b) => s + b.qty, 0);
+      ctx.fillStyle = totalQ > 0 ? '#654321' : '#3a2a1a';
+      ctx.fillRect(sx + 2, sy + 2, sw - 4, sh - 4);
+
+      let drawn = 0;
+      batches.forEach((batch, bi) => {
+        const freshness = Math.min(1, batch.daysLeft / g.shelf);
+        const baseCol = goodColor(g.id);
+        for (let k = 0; k < batch.qty; k++) {
+          const cx = sx + 6 + (drawn % Math.max(1, Math.floor((sw-12)/5))) * 5;
+          const cy = sy + 6 + Math.floor(drawn / Math.max(1, Math.floor((sw-12)/5))) * 5;
+          if (cx < sx + sw - 6 && cy < sy + sh - 6) {
+            ctx.fillStyle = fadeColor(baseCol, 0.4 + 0.6 * freshness);
+            ctx.fillRect(cx, cy, 4, 4);
+          }
+          drawn++;
+        }
+      });
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '9px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(g.name.slice(0,6), sx + 4, sy + sh - 4);
+      ctx.textAlign = 'right';
+      ctx.fillText(totalQ + '/' + SLOT_CAP, sx + sw - 4, sy + sh - 4);
+    });
+
+    if (active) {
+      ctx.strokeStyle = '#ffd369';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+    }
+  });
+
+  state.passersby.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  state.suppliers.forEach(s => {
+    ctx.fillStyle = '#2a6cb0';
+    ctx.fillRect(s.x - 18, s.y - 10, 36, 20);
+    ctx.fillStyle = '#1a4c80';
+    ctx.fillRect(s.x - 18, s.y - 12, 12, 4);
+    ctx.fillStyle = '#fff';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('📦', s.x, s.y + 4);
+    if (s.state === 'unloading') {
+      ctx.fillStyle = '#ffd369';
+      ctx.font = '10px sans-serif';
+      ctx.fillText('⏳', s.x, s.y - 15);
+    }
+    if (getMorningDiscount() < 1) {
+      ctx.fillStyle = '#a6e22e';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('-10%', s.x, s.y - 15);
+    }
+  });
+
+  state.customers.forEach(c => {
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (c.state === 'browsing') {
+      ctx.fillStyle = '#ffd369';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('?', c.x, c.y - 8);
+    }
+  });
+
+  const hour = Math.floor(state.tick / 60) % 24;
+  if (hour < 6 || hour >= 22) {
+    ctx.fillStyle = 'rgba(20,20,60,0.15)';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  } else if (hour < 8 || hour >= 20) {
+    ctx.fillStyle = 'rgba(20,20,60,0.07)';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }
+}
+
+function goodColor(id) {
+  const map = { bread: '#d4a574', milk: '#f0f0f0', apple: '#e74c3c', drink: '#3498db', cheese: '#f1c40f', meat: '#922b21', fish: '#7fb3d5', canned: '#95a5a6' };
+  return map[id] || '#888';
+}
+
+function fadeColor(hex, factor) {
+  const c = hex.replace('#','');
+  const r = parseInt(c.substr(0,2), 16);
+  const g = parseInt(c.substr(2,2), 16);
+  const b = parseInt(c.substr(4,2), 16);
+  return `rgb(${Math.round(r*factor)},${Math.round(g*factor)},${Math.round(b*factor)})`;
+}
+
+// ================== ТИКИ ==================
+function gameTick() {
+  state.tick++;
+  if (state.tick % 60 === 0) {
+    state.day++;
+    removeExpired();
+    chargeInterest();
+    updateDailyDemand();
+    autoOrder();
+    autoPrice();
+  }
+  spawnCustomer();
+  spawnSupplier();
+  spawnPasserby();
+  updateEntities();
+}
+
+// ================== UI ==================
+function updateUI() {
+  const hour = Math.floor(state.tick / 60) % 24;
+  const min = state.tick % 60;
+  document.getElementById('timeStr').textContent = `${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+  document.getElementById('dayNum').textContent = state.day;
+  document.getElementById('cashStr').textContent = Math.round(state.cash) + '₽';
+  document.getElementById('debtStr').textContent = Math.round(state.debt) + '₽';
+  document.getElementById('takenStr').textContent = Math.round(state.taken) + '₽';
+  document.getElementById('stageStr').textContent = STAGES[state.stage].name;
+
+  const high = isHighSeason();
+  document.getElementById('seasonName').textContent = high ? 'Высокий' : 'Низкий';
+  const sb = document.getElementById('seasonBadge');
+  sb.textContent = high ? '+покупатели' : '−покупатели';
+  sb.className = 'badge ' + (high ? 'badge-high' : 'badge-low');
+
+  const discountBox = document.getElementById('discountBox');
+  if (hour >= 6 && hour < 10) {
+    discountBox.style.display = 'inline';
+  } else {
+    discountBox.style.display = 'none';
+  }
+
+  document.getElementById('totalRev').textContent = Math.round(state.totalRevenue) + '₽';
+  document.getElementById('totalExp').textContent = Math.round(state.totalExpense) + '₽';
+  document.getElementById('totalInt').textContent = Math.round(state.totalInterest) + '₽';
+  document.getElementById('totalUpg').textContent = Math.round(state.totalUpgrade) + '₽';
+  const res = state.totalRevenue - state.totalExpense - state.totalInterest - state.totalUpgrade;
+  const resEl = document.getElementById('totalRes');
+  resEl.textContent = Math.round(res) + '₽';
+  resEl.className = res >= 0 ? 'money' : 'debt';
+  document.getElementById('totalTaken').textContent = Math.round(state.taken) + '₽';
+  document.getElementById('totalCash').textContent = Math.round(state.cash) + '₽';
+
+  renderStage();
+  renderShops();
+  renderGoods();
+  renderOps();
+  renderDemand();
+  renderLogs();
+  renderShopSelects();
+}
+
+function renderStage() {
+  const st = STAGES[state.stage];
+  const box = document.getElementById('stageBox');
+  let html = `<b>Текущий этап:</b> ${st.name}<br>`;
+  html += `<b>Магазинов:</b> ${state.shops.length} / ${st.maxShops} (множитель покупателей: ×${Math.min(3, state.shops.length)})<br>`;
+  if (st.nextRev) {
+    const rev = state.shops[0].revenue;
+    const pct = Math.min(100, rev / st.nextRev * 100);
+    html += `<b>Выручка:</b> ${Math.round(rev)} / ${st.nextRev}₽ <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>`;
+    html += `<b>Оплата перехода:</b> ${st.nextCost}₽ (в кассе ${Math.round(state.cash)}₽)<br>`;
+    html += `<button id="upgradeBtn" ${state.cash < st.nextCost || state.shops[0].revenue < st.nextRev ? 'disabled' : ''}>🚀 Перейти в «${st.nextName}»</button>`;
+  } else {
+    if (state.shops.length < st.maxShops) {
+      html += `<b>Стоимость нового магазина:</b> ${st.nextCost}₽<br>`;
+      html += `<button id="upgradeBtn" ${state.cash < st.nextCost ? 'disabled' : ''}>🏗 Открыть ещё магазин</button>`;
+    } else {
+      html += `<i>Достигнут максимум — 4 магазина</i>`;
+    }
+  }
+  box.innerHTML = html;
+  const btn = document.getElementById('upgradeBtn');
+  if (btn) btn.onclick = () => { tryUpgrade(); updateUI(); };
+}
+
+function renderShops() {
+  const list = document.getElementById('shopsList');
+  list.innerHTML = state.shops.map((s, i) => {
+    const totalStock = availableGoods().reduce((a,g) => a + stockQty(s, g.id), 0);
+    const maxStock = availableGoods().length * SLOT_CAP;
+    return `<div class="stage-box" style="cursor:pointer; ${i===state.currentShopIdx?'border:1px solid #ffd369':''}" onclick="state.currentShopIdx=${i};updateUI()">
+      <b>${s.name}</b> ${i===state.currentShopIdx?'⭐':''}
+      <br>Выручка: <span class="money">${Math.round(s.revenue)}₽</span> · Расходы: <span class="debt">${Math.round(s.expense)}₽</span>
+      <br>Остатков: ${totalStock}/${maxStock} шт.
+    </div>`;
+  }).join('');
+}
+
+function renderGoods() {
+  const search = document.getElementById('goodsSearch').value.toLowerCase();
+  const shopFilter = parseInt(document.getElementById('goodsShop').value);
+  const tbody = document.querySelector('#goodsTable tbody');
+  const rows = [];
+  state.shops.forEach((shop, si) => {
+    if (shopFilter >= 0 && si !== shopFilter) return;
+    availableGoods().forEach(g => {
+      if (search && !g.name.toLowerCase().includes(search)) return;
+      const batches = getBatches(shop, g.id);
+      const q = batches.reduce((s,b) => s + b.qty, 0);
+      const d = getDemand(g.id);
+      const batchStr = batches.length === 0
+        ? '<span style="color:#666">—</span>'
+        : batches.map(b => {
+            let cls = 'batch';
+            if (b.daysLeft <= 1) cls += ' batch-danger';
+            else if (b.daysLeft <= 2) cls += ' batch-warn';
+            return `<span class="${cls}">${b.daysLeft}д:${b.qty}шт</span>`;
+          }).join(' · ');
+      
+      // Статус товара
+      let status = '';
+      if (q === 0) {
+        status = '<span style="color:#666">Пусто</span>';
+      } else if (isStagnant(g.id)) {
+        status = '<span class="stagnant">Залежался</span>';
+      } else {
+        status = '<span style="color:#a6e22e">OK</span>';
+      }
+      
+      rows.push(`<tr>
+        <td>${shop.name}</td>
+        <td>${g.name}</td>
+        <td>${q}/${SLOT_CAP}</td>
+        <td>${batchStr}</td>
+        <td>${shop.prices[g.id]}₽</td>
+        <td>${(d*100).toFixed(0)}%</td>
+        <td>${status}</td>
+      </tr>`);
+    });
+  });
+  tbody.innerHTML = rows.join('') || '<tr><td colspan="7" style="text-align:center">Нет данных</td></tr>';
+
+  const pt = document.querySelector('#priceTable tbody');
+  const prows = [];
+  availableGoods().forEach(g => {
+    const shop = state.shops[state.currentShopIdx];
+    const p = shop.prices[g.id];
+    const minPrice = Math.ceil(g.cost * MIN_MARGIN);
+    const margin = Math.round((p / g.cost - 1) * 100);
+    prows.push(`<tr>
+      <td>${g.name}</td>
+      <td>${g.cost}₽</td>
+      <td>${minPrice}₽</td>
+      <td><input type="number" data-good="${g.id}" value="${p}" min="${minPrice}" style="width:70px"></td>
+      <td style="color:${margin>=150?'#a6e22e':'#f92672'}">${margin}%</td>
+    </tr>`);
+  });
+  pt.innerHTML = prows.join('');
+  pt.querySelectorAll('input').forEach(inp => {
+    inp.onchange = () => {
+      const gid = inp.dataset.good;
+      const g = GOODS.find(x => x.id === gid);
+      const minPrice = Math.ceil(g.cost * MIN_MARGIN);
+      let val = parseInt(inp.value) || g.basePrice;
+      if (val < minPrice) {
+        val = minPrice;
+        inp.value = val;
+        addLog(`⚠ Цена не может быть ниже минимальной (${minPrice}₽)`, 'credit');
+      }
+      state.shops.forEach(s => s.prices[gid] = val);
+      updateUI();
+    };
+  });
+}
+
+function renderOps() {
+  const shopFilter = parseInt(document.getElementById('opsShop').value);
+  const typeFilter = document.getElementById('opsType').value;
+  const search = document.getElementById('opsSearch').value.toLowerCase();
+
+  const all = [];
+  state.shops.forEach((shop, si) => {
+    if (shopFilter >= 0 && si !== shopFilter) return;
+    shop.ops.forEach(op => {
+      if (typeFilter && op.type !== typeFilter) return;
+      const g = GOODS.find(x => x.id === op.goodId);
+      const gName = g ? g.name : op.goodId;
+      if (search && !gName.toLowerCase().includes(search)) return;
+      all.push({ ...op, shopName: shop.name });
+    });
+  });
+  all.sort((a,b) => b.day - a.day);
+
+  const tbody = document.querySelector('#opsTable tbody');
+  const typeNames = { sale: '🛒 Продажа', purchase: '📥 Закупка', expire: '🗑 Просрочка', interest: '🏦 Проценты', upgrade: '🏗 Переход', withdraw: '💸 Снятие' };
+  let sumCash = 0;
+  const rows = all.slice(0, 200).map(op => {
+    sumCash += op.cashDelta || 0;
+    return `<tr>
+      <td>${op.day}</td>
+      <td>${op.shopName}</td>
+      <td>${typeNames[op.type] || op.type}</td>
+      <td>${GOODS.find(x=>x.id===op.goodId)?.name || op.goodId}</td>
+      <td>${op.qty}</td>
+      <td style="color:${op.sum>=0?'#a6e22e':'#f92672'}">${op.sum>=0?'+':''}${Math.round(op.sum)}₽</td>
+      <td style="color:${op.cashDelta>=0?'#a6e22e':'#f92672'}">${op.cashDelta>=0?'+':''}${Math.round(op.cashDelta)}₽</td>
+      <td>${op.stockDelta>=0?'+':''}${op.stockDelta}</td>
+    </tr>`;
+  });
+  tbody.innerHTML = rows.join('') || '<tr><td colspan="8" style="text-align:center">Нет операций</td></tr>';
+  document.getElementById('opsSumCash').textContent = (sumCash>=0?'+':'') + Math.round(sumCash) + '₽';
+  document.getElementById('opsCount').textContent = all.length;
+}
+
+function renderDemand() {
+  const tbody = document.querySelector('#demandTable tbody');
+  const rows = availableGoods().map(g => {
+    const d = getDemand(g.id);
+    const pct = Math.round((d - 1) * 100);
+    return `<tr>
+      <td>${g.name}</td>
+      <td style="color:${pct>0?'#a6e22e':pct<0?'#f92672':'#aaa'}">${pct>0?'+':''}${pct}% ${pct>0?'(дефицит)':pct<0?'(насыщение)':'(норма)'}</td>
+      <td><button onclick="setDemand('${g.id}',1);updateUI()">Сброс</button></td>
+    </tr>`;
   });
   tbody.innerHTML = rows.join('');
 }
 
-function renderPrices(){
-  const tbody = document.querySelector('#pricesTable tbody');
-  tbody.innerHTML = CATALOG.map(c=>`
-    <tr>
-      <td>${c.name}</td>
-      <td>${c.buy} ₽</td>
-      <td>${c.sell} ₽</td>
-      <td>${(S.demand[c.id]||1).toFixed(2)}</td>
-      <td></td>
-    </tr>`).join('');
-  document.getElementById('demandList').innerHTML =
-    CATALOG.map(c=>`${c.name}: <b>${(S.demand[c.id]||1).toFixed(2)}</b>`).join(' · ');
+function renderLogs() {
+  const box = document.getElementById('logBox');
+  box.innerHTML = state.logs.slice(0, 50).map(l => `<div class="${l.cls}">${l.msg}</div>`).join('');
 }
 
-function reconcile(){
-  // сверяем: сумма продаж = revenue, сумма закупок+снятий+авто = expenses
-  let rev=0, exp=0;
-  S.ops.forEach(o=>{
-    if(o.type==='sale') rev+=o.sum;
-    else exp+=o.sum;
+function renderShopSelects() {
+  ['goodsShop', 'opsShop'].forEach(id => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="-1">Все магазины</option>' +
+      state.shops.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
+    sel.value = cur;
   });
-  const ok = rev===S.revenue && exp===S.expenses;
-  document.getElementById('reconcile').innerHTML = ok
-    ? `<span class="ok">✓ Итоги сходятся: выручка ${rev} ₽, расходы ${exp} ₽</span>`
-    : `<span class="bad">✗ Расхождение: по операциям выручка ${rev}/${S.revenue}, расходы ${exp}/${S.expenses}</span>`;
 }
 
-function renderAll(){ renderStats(); renderOps(); renderInv(); renderPrices(); }
-
-/* =========================  ВКЛАДКИ  ========================= */
-document.querySelectorAll('.tabs button').forEach(b=>{
-  b.onclick = ()=>{
-    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    const t = b.dataset.tab;
-    document.getElementById('tabOps').style.display = t==='ops'?'':'none';
-    document.getElementById('tabInv').style.display = t==='inv'?'':'none';
-    document.getElementById('tabPrices').style.display = t==='prices'?'':'none';
+// ================== ВКЛАДКИ ==================
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-' + t.dataset.tab).classList.add('active');
   };
 });
-document.getElementById('search').oninput = renderAll;
-document.getElementById('filterType').onchange = renderAll;
-document.getElementById('filterShop').onchange = renderAll;
-document.getElementById('btnReconcile').onclick = reconcile;
 
-/* =========================  УПРАВЛЕНИЕ  ========================= */
-document.getElementById('btnPause').onclick = e=>{
-  S.paused = !S.paused;
-  e.target.textContent = S.paused ? '▶ Старт' : '⏸ Пауза';
-};
-document.getElementById('btnSpeed').onclick = e=>{
-  S.speed = S.speed===1?2:S.speed===2?4:1;
-  e.target.textContent = '×'+S.speed;
-};
-document.getElementById('btnWithdraw').onclick = ()=>{
-  S.shops.forEach(s=>withdraw(s));
-  renderAll(); save();
-};
-document.getElementById('btnGenDays').onclick = ()=>{
-  if(S.stage==='stall'){ alert('Генерация дней доступна с этапа «Магазин»'); return; }
-  generateDays(7); renderAll();
-};
-document.getElementById('btnExpand1').onclick = ()=>{ expand1(); renderAll(); };
-document.getElementById('btnExpand2').onclick = ()=>{ expand2(); renderAll(); };
-document.getElementById('autoOn').onchange = e=>{ S.auto.on = e.target.checked; save(); renderStats(); };
-document.getElementById('autoThr').onchange = e=>{ S.auto.thr = +e.target.value||1; save(); };
-document.getElementById('autoQty').onchange = e=>{ S.auto.qty = +e.target.value||1; save(); };
-document.getElementById('btnResetDemand').onclick = ()=>{
-  S.demand = Object.fromEntries(CATALOG.map(c=>[c.id,1]));
-  log('🔄 Адаптация спроса сброшена');
-  save(); renderAll();
+document.querySelectorAll('.speed-btn').forEach(b => {
+  b.onclick = () => {
+    state.speed = parseInt(b.dataset.speed);
+    state.paused = false;
+    document.querySelectorAll('.speed-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('pauseBtn').textContent = '⏸';
+  };
+});
+document.querySelector('[data-speed="1"]').classList.add('active');
+
+document.getElementById('pauseBtn').onclick = () => {
+  state.paused = !state.paused;
+  document.getElementById('pauseBtn').textContent = state.paused ? '▶' : '⏸';
 };
 
-// синхронизация UI с состоянием при загрузке
-document.getElementById('autoOn').checked = S.auto.on;
-document.getElementById('autoThr').value = S.auto.thr;
-document.getElementById('autoQty').value = S.auto.qty;
-
-/* =========================  ГЛАВНЫЙ ЦИКЛ  ========================= */
-let last = performance.now(), accSave = 0;
-function loop(now){
-  const dt = Math.min(0.05, (now-last)/1000 * (S.paused?0:S.speed));
-  last = now;
-
-  // «время» в игре: 1 реальный сек ≈ 1/10 игрового дня на ×1
-  S._dayAcc = (S._dayAcc||0) + dt;
-  if(S._dayAcc >= 10){
-    S._dayAcc = 0;
-    dayTick();
+document.getElementById('saveBtn').onclick = save;
+document.getElementById('resetBtn').onclick = () => {
+  if (confirm('Сбросить всю игру?')) {
+    localStorage.removeItem(SAVE_KEY);
+    state = newState();
+    updateUI();
   }
+};
 
-  // спавн покупателей
-  const spawnRate = 0.5 * S.speed * (S.paused?0:1);
-  if(Math.random() < spawnRate*dt*6) spawnCustomer();
-  updateCustomers(dt);
+document.getElementById('takeBtn').onclick = () => {
+  const amt = parseInt(document.getElementById('takeAmount').value) || 0;
+  if (amt <= 0) return;
+  if (amt > state.cash) {
+    addLog(`⚠ Нельзя забрать больше, чем в кассе (${Math.round(state.cash)}₽)`, 'credit');
+    return;
+  }
+  state.cash -= amt;
+  state.taken += amt;
+  state.shops[0].ops.push({ day: state.day, type: 'withdraw', goodId: '-', qty: 0, sum: -amt, cashDelta: -amt, stockDelta: 0 });
+  addLog(`💸 Игрок забрал ${amt}₽`, '');
+  updateUI();
+};
 
-  if(S._supplierT>0) S._supplierT = Math.max(0, S._supplierT - dt);
+document.getElementById('autoOrder').onchange = e => { state.auto.order = e.target.checked; };
+document.getElementById('autoThreshold').onchange = e => { state.auto.threshold = parseInt(e.target.value) || 5; };
+document.getElementById('autoOrderSize').onchange = e => { state.auto.orderSize = parseInt(e.target.value) || 10; };
+document.getElementById('autoSkipStagnant').onchange = e => { state.auto.skipStagnant = e.target.checked; };
+document.getElementById('autoPrice').onchange = e => { state.auto.price = e.target.checked; };
+document.getElementById('autoPriceMode').onchange = e => { state.auto.priceMode = e.target.value; };
+document.getElementById('resetDemandBtn').onclick = () => {
+  state.demand = {};
+  addLog('🔄 Адаптация спроса сброшена', 'auto');
+  updateUI();
+};
 
-  drawWorld();
+['goodsSearch','goodsShop','opsShop','opsType','opsSearch'].forEach(id => {
+  document.getElementById(id).oninput = updateUI;
+  document.getElementById(id).onchange = updateUI;
+});
 
-  accSave += dt;
-  if(accSave>5){ accSave=0; renderAll(); save(); }
+cv.addEventListener('click', e => {
+  const rect = cv.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  state.shops.forEach((s, i) => {
+    const r = shopRect(i);
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+      state.currentShopIdx = i;
+      updateUI();
+    }
+  });
+});
 
+function restoreAutoUI() {
+  document.getElementById('autoOrder').checked = state.auto.order;
+  document.getElementById('autoThreshold').value = state.auto.threshold;
+  document.getElementById('autoOrderSize').value = state.auto.orderSize || 10;
+  document.getElementById('autoSkipStagnant').checked = state.auto.skipStagnant !== false;
+  document.getElementById('autoPrice').checked = state.auto.price;
+  document.getElementById('autoPriceMode').value = state.auto.priceMode;
+}
+
+// ================== ГЛАВНЫЙ ЦИКЛ ==================
+let lastTime = 0;
+let accumulator = 0;
+const TICK_MS = 100;
+
+function loop(ts) {
+  if (!lastTime) lastTime = ts;
+  const dt = ts - lastTime;
+  lastTime = ts;
+  if (!state.paused) {
+    accumulator += dt * state.speed;
+    while (accumulator >= TICK_MS) {
+      gameTick();
+      accumulator -= TICK_MS;
+    }
+  }
+  render();
+  if (Math.floor(ts / 250) !== Math.floor((ts-dt) / 250)) updateUI();
   requestAnimationFrame(loop);
 }
-renderAll();
+
+// ================== СТАРТ ==================
+if (!load()) {
+  state = newState();
+  const shop = state.shops[0];
+  availableGoods().forEach(g => {
+    tryPurchase(shop, g.id, 15);
+  });
+  addLog(`🎉 Добро пожаловать! Баланс: ${state.cash}₽ (хватит на 10 полных загрузок).`, '');
+  addLog(`🌅 Утренняя скидка -10% активна с 6:00 до 10:00!`, 'auto');
+}
+restoreAutoUI();
+updateUI();
 requestAnimationFrame(loop);
+
+setInterval(save, 30000);
 </script>
 </body>
 </html>
